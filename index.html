@@ -27,6 +27,7 @@ canvas {
 <body>
 <canvas id="heart" width="600" height="600"></canvas>
 
+
 <script>
 const canvas = document.getElementById("heart");
 const ctx = canvas.getContext("2d");
@@ -48,31 +49,72 @@ function insideHeart(x, y) {
   return a*a*a - x*x*y*y*y <= 0;
 }
 
-// Создаём точки внутри сердца
-for (let y = -1.25; y <= 1.25; y += 0.105) {
-  for (let x = -1.25; x <= 1.25; x += 0.105) {
-    if (!insideHeart(x, -y)) continue;
+// Создаём ровные горизонтальные ряды
+let phraseIndex = 0;
 
-    // Угол: начало сверху, движение по часовой стрелке
-    let angle = Math.atan2(x, -y);
+for (let y = -1.12; y <= 1.12; y += 0.10) {
+
+  let left = Infinity;
+  let right = -Infinity;
+
+  for (let x = -1.3; x <= 1.3; x += 0.005) {
+    if (insideHeart(x, -y)) {
+      left = Math.min(left, x * 205);
+      right = Math.max(right, x * 205);
+    }
+  }
+
+  if (right - left < 65) continue;
+
+  ctx.font = "bold 10px Arial";
+
+  const row = [];
+  let pos = 0;
+  let totalWidth = 0;
+
+  while (true) {
+    const phrase = phrases[phraseIndex % phrases.length];
+    const width = ctx.measureText(phrase).width;
+
+    if (totalWidth + width > right - left) break;
+
+    row.push({
+      text: phrase,
+      width: width
+    });
+
+    totalWidth += width + 8;
+    phraseIndex++;
+  }
+
+  if (row.length === 0) continue;
+
+  totalWidth -= 8;
+
+  // Центрируем весь ряд
+  let startX = (left + right - totalWidth) / 2;
+
+  row.forEach(item => {
+    const centerX = startX + item.width / 2;
+
+    let angle = Math.atan2(centerX, -y * 205);
     if (angle < 0) angle += Math.PI * 2;
 
     points.push({
-      x: x * 205,
+      text: item.text,
+      x: centerX,
       y: y * 205,
-      angle: angle,
-      delay: 0
+      angle: angle
     });
-  }
+
+    startX += item.width + 8;
+  });
 }
 
-// Сортируем точки по кругу
-points.sort((a, b) => a.angle - b.angle);
-
-// Время появления каждой следующей фразы
-const delay = 18;
-const fadeTime = 350;
+// Время анимации
 const startTime = performance.now();
+const duration = 6500;
+const fadeTime = 500;
 
 function draw(now) {
   ctx.fillStyle = "#050505";
@@ -80,19 +122,21 @@ function draw(now) {
 
   const elapsed = now - startTime;
 
-  // Лёгкое пульсирование сердца
-  const pulse = 1 + Math.sin(now / 700) * 0.018;
+  // Пульсация
+  const pulse = 1 + Math.sin(now / 700) * 0.012;
 
   ctx.save();
   ctx.translate(W / 2, H / 2);
   ctx.scale(pulse, pulse);
 
-  ctx.font = "bold 11px Arial";
+  ctx.font = "bold 10px Arial";
   ctx.textAlign = "center";
   ctx.textBaseline = "middle";
 
-  points.forEach((point, i) => {
-    const appearTime = i * delay;
+  points.forEach(point => {
+
+    const appearTime = point.angle / (Math.PI * 2) * duration;
+
     const alpha = Math.max(
       0,
       Math.min(1, (elapsed - appearTime) / fadeTime)
@@ -102,14 +146,10 @@ function draw(now) {
 
     ctx.globalAlpha = alpha;
 
-    ctx.fillStyle = i % 4 === 0
-      ? "#ff315d"
-      : i % 3 === 0
-      ? "#ff8ba5"
-      : "#ff6484";
+    ctx.fillStyle = "#ff6484";
 
     ctx.fillText(
-      phrases[i % phrases.length],
+      point.text,
       point.x,
       point.y
     );
