@@ -5,42 +5,70 @@
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Для тебя ❤️</title>
+
 <script src="https://telegram.org/js/telegram-web-app.js"></script>
+
 <style>
-* { box-sizing: border-box; }
-body {
+* {
+  box-sizing: border-box;
+}
+
+html, body {
   margin: 0;
+  width: 100%;
+  min-height: 100%;
   background: #050505;
+}
+
+body {
   min-height: 100vh;
+  min-height: 100svh;
   display: flex;
-  align-items: center;
   justify-content: center;
+  align-items: center;
   overflow: hidden;
 }
+
 canvas {
-  width: 100%;
-  max-width: 600px;
+  display: block;
+  width: min(100vw, 600px);
   height: auto;
 }
 </style>
 </head>
+
 <body>
+
 <canvas id="heart" width="600" height="600"></canvas>
 
 <script>
+const tg = window.Telegram?.WebApp;
+tg?.ready();
+tg?.expand();
+
 const canvas = document.getElementById("heart");
 const ctx = canvas.getContext("2d");
 
-const phrases = [
-  "Я тебя люблю", "I love you", "Je t'aime",
-  "Te amo", "Ich liebe dich", "Ti amo",
-  "Seni seviyorum", "愛してる", "사랑해",
-  "Я кохаю тебе", "Люблю тебя", "أحبك",
-  "Eu te amo", "Mahal kita"
-];
-
 const W = 600;
 const H = 600;
+
+const phrases = [
+  "Я тебя люблю",
+  "I love you",
+  "Je t'aime",
+  "Te amo",
+  "Ich liebe dich",
+  "Ti amo",
+  "Seni seviyorum",
+  "愛してる",
+  "사랑해",
+  "Я кохаю тебе",
+  "Люблю тебя",
+  "أحبك",
+  "Eu te amo",
+  "Mahal kita"
+];
+
 const points = [];
 
 function insideHeart(x, y) {
@@ -48,30 +76,34 @@ function insideHeart(x, y) {
   return a*a*a - x*x*y*y*y <= 0;
 }
 
-// Создаём ровные горизонтальные ряды
+// Создание ровных строк внутри контура сердца
+
+ctx.font = "bold 10px Arial";
+
 let phraseIndex = 0;
 
-for (let y = -1.12; y <= 1.12; y += 0.10) {
+for (let y = -1.10; y <= 1.10; y += 0.075) {
 
   let left = Infinity;
   let right = -Infinity;
 
-  for (let x = -1.3; x <= 1.3; x += 0.005) {
+  for (let x = -1.3; x <= 1.3; x += 0.002) {
+
     if (insideHeart(x, -y)) {
-      left = Math.min(left, x * 205);
-      right = Math.max(right, x * 205);
+      left = Math.min(left, x * 220);
+      right = Math.max(right, x * 220);
     }
   }
 
-  if (right - left < 65) continue;
-
-  ctx.font = "bold 10px Arial";
+  if (right - left < 45) continue;
 
   const row = [];
-  let pos = 0;
   let totalWidth = 0;
 
+  // Заполнение строки фразами
+
   while (true) {
+
     const phrase = phrases[phraseIndex % phrases.length];
     const width = ctx.measureText(phrase).width;
 
@@ -82,133 +114,57 @@ for (let y = -1.12; y <= 1.12; y += 0.10) {
       width: width
     });
 
-    totalWidth += width + 8;
+    totalWidth += width + 9;
     phraseIndex++;
   }
 
   if (row.length === 0) continue;
 
-  totalWidth -= 8;
+  totalWidth -= 9;
 
-  // Центрируем весь ряд
+  // Центрирование строки
+
   let startX = (left + right - totalWidth) / 2;
 
   row.forEach(item => {
+
     const centerX = startX + item.width / 2;
 
-    let angle = Math.atan2(centerX, -y * 205);
+    let angle = Math.atan2(centerX, -y * 220);
+
     if (angle < 0) angle += Math.PI * 2;
 
     points.push({
       text: item.text,
       x: centerX,
-      y: y * 205,
-      angle: angle
-    });
-
-    startX += item.width + 8;
-  });
-}
-
-// Время анимации
-const startTime = performance.now();
-const duration = 6500;
-const fadeTime = 500;
-
-function draw(now) {
-  ctx.fillStyle = "#050505";
-  ctx.fillRect(0, 0, W, H);
-
-  const elapsed = now - startTime;
-
-  // Пульсация
-  const pulse = 1 + Math.sin(now / 700) * 0.012;
-
-  ctx.save();
-  ctx.translate(W / 2, H / 2);
-
-<script>
-const canvas = document.getElementById("heart");
-const ctx = canvas.getContext("2d");
-
-const phrases = [
-  "Я тебя люблю", "I love you", "Je t'aime",
-  "Te amo", "Ich liebe dich", "Ti amo",
-  "Seni seviyorum", "愛してる", "사랑해",
-  "Я кохаю тебе", "Люблю тебя", "أحبك",
-  "Eu te amo", "Mahal kita"
-];
-
-const W = 600;
-const H = 600;
-const points = [];
-
-function insideHeart(x, y) {
-  const a = x*x + y*y - 1;
-  return a*a*a - x*x*y*y*y <= 0;
-}
-
-ctx.font = "bold 10px Arial";
-
-let index = 0;
-
-// Создаём точки внутри сердца
-for (let y = -1.15; y <= 1.15; y += 0.075) {
-  let left = Infinity;
-  let right = -Infinity;
-
-  for (let x = -1.3; x <= 1.3; x += 0.002) {
-    if (insideHeart(x, -y)) {
-      left = Math.min(left, x * 220);
-      right = Math.max(right, x * 220);
-    }
-  }
-
-  if (right - left < 45) continue;
-
-  let currentX = left + 3;
-  const row = [];
-
-  while (currentX < right - 35) {
-    const phrase = phrases[index % phrases.length];
-    const width = ctx.measureText(phrase).width;
-
-    if (currentX + width > right) break;
-
-    row.push({
-      text: phrase,
-      x: currentX + width / 2,
-      width: width
-    });
-
-    currentX += width + 7;
-    index++;
-  }
-
-  row.forEach(item => {
-    const x = item.x;
-    const angle = (Math.atan2(x, -y * 220) + Math.PI * 2)
-                  % (Math.PI * 2);
-
-    points.push({
-      text: item.text,
-      x: x,
       y: y * 220,
       angle: angle
     });
+
+    startX += item.width + 9;
   });
 }
 
+// Анимация появления по часовой стрелке
+
 const startTime = performance.now();
 
+const duration = 9000;
+const fadeTime = 500;
+
 function draw(now) {
+
   ctx.fillStyle = "#050505";
   ctx.fillRect(0, 0, W, H);
 
   const elapsed = now - startTime;
+
+  // Пульсация сердца
+
   const pulse = 1 + Math.sin(now / 750) * 0.012;
 
   ctx.save();
+
   ctx.translate(W / 2, H / 2);
   ctx.scale(pulse, pulse);
 
@@ -217,26 +173,36 @@ function draw(now) {
   ctx.textBaseline = "middle";
 
   points.forEach(point => {
-    const appearTime = point.angle / (Math.PI * 2) * 8000;
 
-    const alpha = Math.min(
-      1,
-      Math.max(0, (elapsed - appearTime) / 450)
+    const appearTime =
+      point.angle / (Math.PI * 2) * duration;
+
+    const alpha = Math.max(
+      0,
+      Math.min(1, (elapsed - appearTime) / fadeTime)
     );
 
     if (alpha <= 0) return;
 
     ctx.globalAlpha = alpha;
+
     ctx.fillStyle = "#ff547b";
 
-    ctx.fillText(point.text, point.x, point.y);
+    ctx.fillText(
+      point.text,
+      point.x,
+      point.y
+    );
   });
 
   ctx.restore();
+
   requestAnimationFrame(draw);
 }
 
 requestAnimationFrame(draw);
+
 </script>
+
 </body>
 </html>
