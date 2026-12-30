@@ -26,63 +26,101 @@ canvas {
 </head>
 <body>
 <canvas id="heart" width="600" height="600"></canvas>
+
 <script>
 const canvas = document.getElementById("heart");
 const ctx = canvas.getContext("2d");
 
 const phrases = [
-"Я тебя люблю", "I love you", "Je t'aime",
-"Te amo", "Ich liebe dich", "Ti amo",
-"Seni seviyorum", "愛してる", "사랑해",
-"Я кохаю тебе", "Люблю тебя", "أحبك",
-"Eu te amo", "Mahal kita"
+  "Я тебя люблю", "I love you", "Je t'aime",
+  "Te amo", "Ich liebe dich", "Ti amo",
+  "Seni seviyorum", "愛してる", "사랑해",
+  "Я кохаю тебе", "Люблю тебя", "أحبك",
+  "Eu te amo", "Mahal kita"
 ];
 
-function insideHeart(x,y) {
+const W = 600;
+const H = 600;
+const points = [];
+
+function insideHeart(x, y) {
   const a = x*x + y*y - 1;
   return a*a*a - x*x*y*y*y <= 0;
 }
 
-let progress = 0;
+// Создаём точки внутри сердца
+for (let y = -1.25; y <= 1.25; y += 0.105) {
+  for (let x = -1.25; x <= 1.25; x += 0.105) {
+    if (!insideHeart(x, -y)) continue;
 
-function draw() {
+    // Угол: начало сверху, движение по часовой стрелке
+    let angle = Math.atan2(x, -y);
+    if (angle < 0) angle += Math.PI * 2;
+
+    points.push({
+      x: x * 205,
+      y: y * 205,
+      angle: angle,
+      delay: 0
+    });
+  }
+}
+
+// Сортируем точки по кругу
+points.sort((a, b) => a.angle - b.angle);
+
+// Время появления каждой следующей фразы
+const delay = 18;
+const fadeTime = 350;
+const startTime = performance.now();
+
+function draw(now) {
   ctx.fillStyle = "#050505";
-  ctx.fillRect(0,0,600,600);
+  ctx.fillRect(0, 0, W, H);
 
-  const pulse = 1 + Math.sin(Date.now()/700)*0.018;
+  const elapsed = now - startTime;
+
+  // Лёгкое пульсирование сердца
+  const pulse = 1 + Math.sin(now / 700) * 0.018;
 
   ctx.save();
-  ctx.translate(300,300);
-  ctx.scale(pulse,pulse);
-  ctx.globalAlpha = progress;
+  ctx.translate(W / 2, H / 2);
+  ctx.scale(pulse, pulse);
 
-  let i = 0;
+  ctx.font = "bold 11px Arial";
+  ctx.textAlign = "center";
+  ctx.textBaseline = "middle";
 
-  for(let y=-1.25;y<=1.25;y+=0.105) {
-    for(let x=-1.25;x<=1.25;x+=0.105) {
-      if(!insideHeart(x,-y)) continue;
+  points.forEach((point, i) => {
+    const appearTime = i * delay;
+    const alpha = Math.max(
+      0,
+      Math.min(1, (elapsed - appearTime) / fadeTime)
+    );
 
-      ctx.font = "bold 11px Arial";
-      ctx.textAlign = "center";
-      ctx.textBaseline = "middle";
-      ctx.fillStyle = i%3===0 ? "#ff315d" : "#ff829c";
+    if (alpha <= 0) return;
 
-      ctx.fillText(
-        phrases[i%phrases.length],
-        x*205,
-        y*205
-      );
-      i++;
-    }
-  }
+    ctx.globalAlpha = alpha;
+
+    ctx.fillStyle = i % 4 === 0
+      ? "#ff315d"
+      : i % 3 === 0
+      ? "#ff8ba5"
+      : "#ff6484";
+
+    ctx.fillText(
+      phrases[i % phrases.length],
+      point.x,
+      point.y
+    );
+  });
 
   ctx.restore();
 
-  progress = Math.min(1,progress+0.012);
   requestAnimationFrame(draw);
 }
 
-draw();
+requestAnimationFrame(draw);
 </script>
 </body>
 </html>
