@@ -6,17 +6,14 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Для тебя ❤️</title>
 <script src="https://telegram.org/js/telegram-web-app.js"></script>
-
 <style>
 * { box-sizing: border-box; }
-
 html, body {
   margin: 0;
   width: 100%;
   height: 100%;
   background: #050505;
 }
-
 body {
   min-height: 100vh;
   min-height: 100svh;
@@ -25,7 +22,6 @@ body {
   justify-content: center;
   overflow: hidden;
 }
-
 canvas {
   display: block;
   width: min(100vw, 100svh, 600px);
@@ -33,7 +29,6 @@ canvas {
 }
 </style>
 </head>
-
 <body>
 
 <canvas id="heart" width="600" height="600"></canvas>
@@ -50,125 +45,109 @@ const W = 600;
 const H = 600;
 
 const phrases = [
-  "Я тебя люблю",
-  "I love you",
-  "Je t'aime",
-  "Te amo",
-  "Ich liebe dich",
-  "Ti amo",
-  "Seni seviyorum",
-  "愛してる",
-  "사랑해",
-  "Я кохаю тебе",
-  "Люблю тебя",
-  "أحبك",
-  "Eu te amo",
-  "Mahal kita"
+  "Я тебя люблю", "I love you", "Je t'aime",
+  "Te amo", "Ich liebe dich", "Ti amo",
+  "Seni seviyorum", "愛してる", "사랑해",
+  "Я кохаю тебе", "Люблю тебя", "أحبك",
+  "Eu te amo", "Mahal kita"
 ];
-
-// Геометрия классического симметричного сердца
-const heart = new Path2D();
-
-heart.moveTo(300, 520);
-heart.bezierCurveTo(260, 480, 70, 350, 70, 220);
-heart.bezierCurveTo(70, 110, 210, 60, 300, 170);
-heart.bezierCurveTo(390, 60, 530, 110, 530, 220);
-heart.bezierCurveTo(530, 350, 340, 480, 300, 520);
-heart.closePath();
-
-// Поиск всех отдельных участков внутри сердца
-function getIntervals(y) {
-  const intervals = [];
-  let inside = false;
-  let start = 0;
-
-  for (let x = 40; x <= 560; x++) {
-    const current = ctx.isPointInPath(heart, x, y);
-
-    if (current && !inside) {
-      start = x;
-      inside = true;
-    }
-
-    if (!current && inside) {
-      intervals.push({
-        left: start,
-        right: x - 1
-      });
-      inside = false;
-    }
-  }
-
-  if (inside) {
-    intervals.push({
-      left: start,
-      right: 560
-    });
-  }
-
-  return intervals;
-}
 
 const points = [];
 
 ctx.font = "bold 10px Arial";
 
+// Математическая ширина классического сердца
+function heartWidth(y) {
+  const t = y / 220;
+
+  // Верхние две округлости и центральная выемка
+  if (t < -0.55) {
+    return 0;
+  }
+
+  const x = Math.sqrt(Math.max(0, 1 - t * t));
+
+  return 230 * x * (0.85 + 0.15 * t);
+}
+
+// Отдельные интервалы верхних лепестков
+function getIntervals(y) {
+  if (y < -100) {
+    const distance = Math.abs(y + 145);
+    const halfWidth = Math.sqrt(
+      Math.max(0, 1 - Math.pow(distance / 90, 2))
+    ) * 95;
+
+    if (halfWidth < 5) return [];
+
+    return [
+      { left: -145 - halfWidth, right: -145 + halfWidth },
+      { left: 145 - halfWidth, right: 145 + halfWidth }
+    ];
+  }
+
+  const width = heartWidth(y + 220);
+
+  if (width < 5) return [];
+
+  return [{
+    left: -width,
+    right: width
+  }];
+}
+
 let phraseIndex = 0;
 
-// Горизонтальные ряды
-for (let y = 105; y <= 520; y += 12) {
+// Построение горизонтальных рядов
+for (let y = -220; y <= 220; y += 12) {
   const intervals = getIntervals(y);
 
   intervals.forEach(interval => {
     const left = interval.left + 3;
     const right = interval.right - 3;
-    const availableWidth = right - left;
+    const available = right - left;
 
-    if (availableWidth < 35) return;
+    if (available < 35) return;
 
     const row = [];
-    let totalWidth = 0;
+    let total = 0;
 
     while (true) {
       const phrase = phrases[phraseIndex % phrases.length];
       const width = ctx.measureText(phrase).width;
 
-      if (totalWidth + width > availableWidth) break;
+      if (total + width > available) break;
 
-      row.push({
-        text: phrase,
-        width: width
-      });
-
-      totalWidth += width + 7;
+      row.push({ text: phrase, width });
+      total += width;
       phraseIndex++;
     }
 
-    if (row.length === 0) return;
+    if (!row.length) return;
 
-    totalWidth -= 7;
+    const gap = row.length > 1
+      ? (available - total) / (row.length - 1)
+      : 0;
 
-    let x = left + (availableWidth - totalWidth) / 2;
+    let x = left;
 
     row.forEach(item => {
-      const centerX = x + item.width / 2;
-
       points.push({
         text: item.text,
-        x: centerX - W / 2,
-        y: y - H / 2,
+        x: x + item.width / 2,
+        y: y,
         angle: (
-          Math.atan2(centerX - W / 2, -(y - H / 2)) +
+          Math.atan2(x + item.width / 2, -y) +
           Math.PI * 2
         ) % (Math.PI * 2)
       });
 
-      x += item.width + 7;
+      x += item.width + gap;
     });
   });
 }
 
-// Анимация
+// Анимация появления по кругу
 const startTime = performance.now();
 
 function draw(now) {
@@ -198,7 +177,6 @@ function draw(now) {
 
     ctx.globalAlpha = alpha;
     ctx.fillStyle = "#ff547b";
-
     ctx.fillText(point.text, point.x, point.y);
   });
 
@@ -208,6 +186,5 @@ function draw(now) {
 
 requestAnimationFrame(draw);
 </script>
-
 </body>
 </html>
