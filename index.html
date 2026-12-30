@@ -2,39 +2,36 @@
 <!DOCTYPE html>
 <html lang="ru">
 <head>
-  <meta charset="UTF-8">
-  <meta name="viewport" content="width=device-width, initial-scale=1">
-  <title>Для тебя ❤️</title>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Для тебя ❤️</title>
+<script src="https://telegram.org/js/telegram-web-app.js"></script>
 
-  <script src="https://telegram.org/js/telegram-web-app.js"></script>
+<style>
+* { box-sizing: border-box; }
 
-  <style>
-    * {
-      box-sizing: border-box;
-    }
+html, body {
+  margin: 0;
+  width: 100%;
+  height: 100%;
+  background: #050505;
+}
 
-    html, body {
-      margin: 0;
-      width: 100%;
-      height: 100%;
-      background: #050505;
-    }
+body {
+  min-height: 100vh;
+  min-height: 100svh;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  overflow: hidden;
+}
 
-    body {
-      min-height: 100vh;
-      min-height: 100svh;
-      display: flex;
-      justify-content: center;
-      align-items: center;
-      overflow: hidden;
-    }
-
-    canvas {
-      display: block;
-      width: min(100vw, 100svh, 600px);
-      height: auto;
-    }
-  </style>
+canvas {
+  display: block;
+  width: min(100vw, 100svh, 600px);
+  height: auto;
+}
+</style>
 </head>
 
 <body>
@@ -69,73 +66,65 @@ const phrases = [
   "Mahal kita"
 ];
 
-const points = [];
-const contour = [];
+// Геометрия классического симметричного сердца
+const heart = new Path2D();
 
-// Создание контура сердца
-for (let i = 0; i <= 1600; i++) {
-  const t = i / 1600 * Math.PI * 2;
+heart.moveTo(300, 520);
+heart.bezierCurveTo(260, 480, 70, 350, 70, 220);
+heart.bezierCurveTo(70, 110, 210, 60, 300, 170);
+heart.bezierCurveTo(390, 60, 530, 110, 530, 220);
+heart.bezierCurveTo(530, 350, 340, 480, 300, 520);
+heart.closePath();
 
-  const x = 16 * Math.pow(Math.sin(t), 3);
-
-  const y =
-    13 * Math.cos(t) -
-    5 * Math.cos(2 * t) -
-    2 * Math.cos(3 * t) -
-    Math.cos(4 * t);
-
-  contour.push({
-    x: x * 14.2,
-    y: -y * 14.2
-  });
-}
-
-// Поиск отдельных участков сердца на каждой высоте
+// Поиск всех отдельных участков внутри сердца
 function getIntervals(y) {
-  const intersections = [];
+  const intervals = [];
+  let inside = false;
+  let start = 0;
 
-  for (let i = 0; i < contour.length - 1; i++) {
-    const a = contour[i];
-    const b = contour[i + 1];
+  for (let x = 40; x <= 560; x++) {
+    const current = ctx.isPointInPath(heart, x, y);
 
-    if (
-      (a.y <= y && b.y > y) ||
-      (b.y <= y && a.y > y)
-    ) {
-      const x = a.x +
-        (y - a.y) * (b.x - a.x) / (b.y - a.y);
+    if (current && !inside) {
+      start = x;
+      inside = true;
+    }
 
-      intersections.push(x);
+    if (!current && inside) {
+      intervals.push({
+        left: start,
+        right: x - 1
+      });
+      inside = false;
     }
   }
 
-  intersections.sort((a, b) => a - b);
-
-  const intervals = [];
-
-  for (let i = 0; i + 1 < intersections.length; i += 2) {
+  if (inside) {
     intervals.push({
-      left: intersections[i],
-      right: intersections[i + 1]
+      left: start,
+      right: 560
     });
   }
 
   return intervals;
 }
 
-// Заполнение сердца фразами
+const points = [];
+
 ctx.font = "bold 10px Arial";
 
 let phraseIndex = 0;
 
-for (let y = -225; y <= 225; y += 12) {
+// Горизонтальные ряды
+for (let y = 105; y <= 520; y += 12) {
   const intervals = getIntervals(y);
 
   intervals.forEach(interval => {
-    const left = interval.left + 5;
-    const right = interval.right - 5;
+    const left = interval.left + 3;
+    const right = interval.right - 3;
+    const availableWidth = right - left;
 
-    if (right - left < 45) return;
+    if (availableWidth < 35) return;
 
     const row = [];
     let totalWidth = 0;
@@ -144,36 +133,42 @@ for (let y = -225; y <= 225; y += 12) {
       const phrase = phrases[phraseIndex % phrases.length];
       const width = ctx.measureText(phrase).width;
 
-      if (totalWidth + width > right - left) break;
+      if (totalWidth + width > availableWidth) break;
 
       row.push({
         text: phrase,
         width: width
       });
 
-      totalWidth += width + 8;
+      totalWidth += width + 7;
       phraseIndex++;
     }
 
     if (row.length === 0) return;
 
-    totalWidth -= 8;
+    totalWidth -= 7;
 
-    let x = (left + right - totalWidth) / 2;
+    let x = left + (availableWidth - totalWidth) / 2;
 
     row.forEach(item => {
+      const centerX = x + item.width / 2;
+
       points.push({
         text: item.text,
-        x: x + item.width / 2,
-        y: y
+        x: centerX - W / 2,
+        y: y - H / 2,
+        angle: (
+          Math.atan2(centerX - W / 2, -(y - H / 2)) +
+          Math.PI * 2
+        ) % (Math.PI * 2)
       });
 
-      x += item.width + 8;
+      x += item.width + 7;
     });
   });
 }
 
-// Анимация появления по часовой стрелке
+// Анимация
 const startTime = performance.now();
 
 function draw(now) {
@@ -184,7 +179,6 @@ function draw(now) {
   const pulse = 1 + Math.sin(now / 750) * 0.012;
 
   ctx.save();
-
   ctx.translate(W / 2, H / 2);
   ctx.scale(pulse, pulse);
 
@@ -193,11 +187,7 @@ function draw(now) {
   ctx.textBaseline = "middle";
 
   points.forEach(point => {
-    const angle =
-      (Math.atan2(point.x, -point.y) + Math.PI * 2) %
-      (Math.PI * 2);
-
-    const appearTime = angle / (Math.PI * 2) * 9000;
+    const appearTime = point.angle / (Math.PI * 2) * 9000;
 
     const alpha = Math.max(
       0,
@@ -213,7 +203,6 @@ function draw(now) {
   });
 
   ctx.restore();
-
   requestAnimationFrame(draw);
 }
 
