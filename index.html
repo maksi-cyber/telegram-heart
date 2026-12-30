@@ -148,13 +148,12 @@ function insideHeart(x, y) {
   return a*a*a - x*x*y*y*y <= 0;
 }
 
-ctx.font = "bold 9px Arial";
+ctx.font = "bold 10px Arial";
 
-let phraseIndex = 0;
+let index = 0;
 
-// Формируем строки внутри математического контура сердца
-for (let y = -1.12; y <= 1.12; y += 0.075) {
-
+// Создаём точки внутри сердца
+for (let y = -1.15; y <= 1.15; y += 0.075) {
   let left = Infinity;
   let right = -Infinity;
 
@@ -167,29 +166,27 @@ for (let y = -1.12; y <= 1.12; y += 0.075) {
 
   if (right - left < 45) continue;
 
+  let currentX = left + 3;
   const row = [];
-  let total = 0;
 
-  // Заполняем строку, не выходя за контур
-  while (true) {
-    const phrase = phrases[phraseIndex % phrases.length];
+  while (currentX < right - 35) {
+    const phrase = phrases[index % phrases.length];
     const width = ctx.measureText(phrase).width;
 
-    if (total + width > right - left) break;
+    if (currentX + width > right) break;
 
-    row.push({ text: phrase, width });
-    total += width + 7;
-    phraseIndex++;
+    row.push({
+      text: phrase,
+      x: currentX + width / 2,
+      width: width
+    });
+
+    currentX += width + 7;
+    index++;
   }
 
-  if (!row.length) continue;
-
-  total -= 7;
-
-  let currentX = (left + right) / 2 - total / 2;
-
   row.forEach(item => {
-    const x = currentX + item.width / 2;
+    const x = item.x;
     const angle = (Math.atan2(x, -y * 220) + Math.PI * 2)
                   % (Math.PI * 2);
 
@@ -199,15 +196,10 @@ for (let y = -1.12; y <= 1.12; y += 0.075) {
       y: y * 220,
       angle: angle
     });
-
-    currentX += item.width + 7;
   });
 }
 
-// Анимация появления по кругу
 const startTime = performance.now();
-const duration = 8000;
-const fadeTime = 450;
 
 function draw(now) {
   ctx.fillStyle = "#050505";
@@ -220,16 +212,16 @@ function draw(now) {
   ctx.translate(W / 2, H / 2);
   ctx.scale(pulse, pulse);
 
-  ctx.font = "bold 9px Arial";
+  ctx.font = "bold 10px Arial";
   ctx.textAlign = "center";
   ctx.textBaseline = "middle";
 
   points.forEach(point => {
-    const appearTime = point.angle / (Math.PI * 2) * duration;
+    const appearTime = point.angle / (Math.PI * 2) * 8000;
 
-    const alpha = Math.max(
-      0,
-      Math.min(1, (elapsed - appearTime) / fadeTime)
+    const alpha = Math.min(
+      1,
+      Math.max(0, (elapsed - appearTime) / 450)
     );
 
     if (alpha <= 0) return;
@@ -241,7 +233,6 @@ function draw(now) {
   });
 
   ctx.restore();
-
   requestAnimationFrame(draw);
 }
 
