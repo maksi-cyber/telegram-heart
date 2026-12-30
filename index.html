@@ -6,22 +6,26 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Для тебя ❤️</title>
 <script src="https://telegram.org/js/telegram-web-app.js"></script>
+
 <style>
 * { box-sizing: border-box; }
+
 html, body {
   margin: 0;
   width: 100%;
   height: 100%;
   background: #050505;
 }
+
 body {
   min-height: 100vh;
   min-height: 100svh;
   display: flex;
-  align-items: center;
   justify-content: center;
+  align-items: center;
   overflow: hidden;
 }
+
 canvas {
   display: block;
   width: min(100vw, 100svh, 600px);
@@ -29,8 +33,8 @@ canvas {
 }
 </style>
 </head>
-<body>
 
+<body>
 <canvas id="heart" width="600" height="600"></canvas>
 
 <script>
@@ -45,105 +49,157 @@ const W = 600;
 const H = 600;
 
 const phrases = [
-  "Я тебя люблю", "I love you", "Je t'aime",
-  "Te amo", "Ich liebe dich", "Ti amo",
-  "Seni seviyorum", "愛してる", "사랑해",
-  "Я кохаю тебе", "Люблю тебя", "أحبك",
-  "Eu te amo", "Mahal kita"
+  "Я тебя люблю",
+  "I love you",
+  "Je t'aime",
+  "Te amo",
+  "Ich liebe dich",
+  "Ti amo",
+  "Seni seviyorum",
+  "愛してる",
+  "사랑해",
+  "Я кохаю тебе",
+  "Люблю тебя",
+  "أحبك",
+  "Eu te amo",
+  "Mahal kita"
 ];
+
+// Единый симметричный контур сердца
+const heart = new Path2D();
+
+heart.moveTo(0, 220);
+
+heart.bezierCurveTo(
+  -40, 180,
+  -230, 50,
+  -230, -80
+);
+
+heart.bezierCurveTo(
+  -230, -190,
+  -90, -240,
+  0, -130
+);
+
+heart.bezierCurveTo(
+  90, -240,
+  230, -190,
+  230, -80
+);
+
+heart.bezierCurveTo(
+  230, 50,
+  40, 180,
+  0, 220
+);
+
+heart.closePath();
+
+// Определяем реальные интервалы внутри контура
+function getIntervals(y) {
+  const intervals = [];
+  let inside = false;
+  let start = 0;
+
+  for (let x = -250; x <= 250; x += 1) {
+    const current = ctx.isPointInPath(heart, x, y);
+
+    if (current && !inside) {
+      start = x;
+      inside = true;
+    }
+
+    if (!current && inside) {
+      intervals.push({
+        left: start,
+        right: x - 1
+      });
+
+      inside = false;
+    }
+  }
+
+  if (inside) {
+    intervals.push({
+      left: start,
+      right: 250
+    });
+  }
+
+  return intervals;
+}
 
 const points = [];
 
 ctx.font = "bold 10px Arial";
 
-// Математическая ширина классического сердца
-function heartWidth(y) {
-  const t = y / 220;
-
-  // Верхние две округлости и центральная выемка
-  if (t < -0.55) {
-    return 0;
-  }
-
-  const x = Math.sqrt(Math.max(0, 1 - t * t));
-
-  return 230 * x * (0.85 + 0.15 * t);
-}
-
-// Отдельные интервалы верхних лепестков
-function getIntervals(y) {
-  if (y < -100) {
-    const distance = Math.abs(y + 145);
-    const halfWidth = Math.sqrt(
-      Math.max(0, 1 - Math.pow(distance / 90, 2))
-    ) * 95;
-
-    if (halfWidth < 5) return [];
-
-    return [
-      { left: -145 - halfWidth, right: -145 + halfWidth },
-      { left: 145 - halfWidth, right: 145 + halfWidth }
-    ];
-  }
-
-  const width = heartWidth(y + 220);
-
-  if (width < 5) return [];
-
-  return [{
-    left: -width,
-    right: width
-  }];
-}
-
 let phraseIndex = 0;
 
-// Построение горизонтальных рядов
-for (let y = -220; y <= 220; y += 12) {
+// Заполняем сердце горизонтальными рядами
+for (let y = -235; y <= 220; y += 10) {
+
   const intervals = getIntervals(y);
 
   intervals.forEach(interval => {
-    const left = interval.left + 3;
-    const right = interval.right - 3;
+
+    const left = interval.left;
+    const right = interval.right;
     const available = right - left;
 
-    if (available < 35) return;
+    if (available < 28) return;
 
     const row = [];
-    let total = 0;
+    let totalWidth = 0;
 
+    // Подбираем целые фразы для ряда
     while (true) {
       const phrase = phrases[phraseIndex % phrases.length];
       const width = ctx.measureText(phrase).width;
 
-      if (total + width > available) break;
+      const required = totalWidth + width;
 
-      row.push({ text: phrase, width });
-      total += width;
+      if (required > available) break;
+
+      row.push({
+        text: phrase,
+        width: width
+      });
+
+      totalWidth += width;
       phraseIndex++;
     }
 
-    if (!row.length) return;
+    if (row.length === 0) return;
 
+    // Равномерно распределяем промежутки
     const gap = row.length > 1
-      ? (available - total) / (row.length - 1)
+      ? (available - totalWidth) / (row.length - 1)
       : 0;
 
     let x = left;
 
-    row.forEach(item => {
+    row.forEach((item, index) => {
+
+      const center = x + item.width / 2;
+
       points.push({
         text: item.text,
-        x: x + item.width / 2,
+        x: center,
         y: y,
         angle: (
-          Math.atan2(x + item.width / 2, -y) +
-          Math.PI * 2
+          Math.atan2(center, -y) + Math.PI * 2
         ) % (Math.PI * 2)
       });
 
       x += item.width + gap;
     });
+
+    // Если в ряду только одна фраза,
+    // растягиваем её до ширины участка
+    if (row.length === 1) {
+      points[points.length - 1].targetWidth = available;
+    }
   });
 }
 
@@ -151,13 +207,16 @@ for (let y = -220; y <= 220; y += 12) {
 const startTime = performance.now();
 
 function draw(now) {
+
   ctx.fillStyle = "#050505";
   ctx.fillRect(0, 0, W, H);
 
   const elapsed = now - startTime;
+
   const pulse = 1 + Math.sin(now / 750) * 0.012;
 
   ctx.save();
+
   ctx.translate(W / 2, H / 2);
   ctx.scale(pulse, pulse);
 
@@ -166,7 +225,9 @@ function draw(now) {
   ctx.textBaseline = "middle";
 
   points.forEach(point => {
-    const appearTime = point.angle / (Math.PI * 2) * 9000;
+
+    const appearTime =
+      point.angle / (Math.PI * 2) * 9000;
 
     const alpha = Math.max(
       0,
@@ -177,10 +238,23 @@ function draw(now) {
 
     ctx.globalAlpha = alpha;
     ctx.fillStyle = "#ff547b";
-    ctx.fillText(point.text, point.x, point.y);
+
+    if (point.targetWidth) {
+      const actualWidth = ctx.measureText(point.text).width;
+      const scaleX = point.targetWidth / actualWidth;
+
+      ctx.save();
+      ctx.translate(point.x, point.y);
+      ctx.scale(scaleX, 1);
+      ctx.fillText(point.text, 0, 0);
+      ctx.restore();
+    } else {
+      ctx.fillText(point.text, point.x, point.y);
+    }
   });
 
   ctx.restore();
+
   requestAnimationFrame(draw);
 }
 
